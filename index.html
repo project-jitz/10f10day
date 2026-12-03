@@ -562,7 +562,7 @@ body.cineOn #drawRing{display:none}
     <div class="lui" id="lui">
     <div class="ltag"><h3>열흘 안에, 1층으로.</h3><p>문밖에서 들리는 발소리. 더는 이웃이 아니다.<br>남은 시간은 열흘. 이 건물에서 나가야 한다.</p></div>
     <div class="lhint">ENTER 시작 · ↑↓ 선택</div>
-    <div class="lver"><span id="lplay"></span> · v1.0.56 · 2026.12.03</div>
+    <div class="lver"><span id="lplay"></span> · v1.0.57 · 2026.12.03</div>
     <div class="llogo"><div class="lnum"><span id="logoF">10F</span><span class="sl">/</span><span class="dy" id="logoD">10DAY</span></div><div class="proj">project.<b>Jitz</b></div></div>
     <nav class="lmenu" id="lmenu" aria-label="메인 메뉴">
       <div class="lmain">
@@ -2214,10 +2214,12 @@ const DXS=[1,-1,0,0,1,1,-1,-1],DZS=[0,0,1,-1,1,-1,1,-1];
 const PATHB={ms:0};
 function findPath(sx,sz,tx,tz){
   let s=gi(sx,sz),t=gi(tx,tz);if(s<0||t<0)return[];
+  const gor=GOR_NAV,dpass=DOOR_PASS,HB=i=>{const g=grid[i];if(g===1)return true;if(g===3)return!gor;if(g===2){const d=DOORS[doorId[i]];return!(d.open||(dpass&&d.type!=='crowbar'&&d.type!=='survivor'));}return false;};
   VGEN++;if(VGEN>4e9){VIS.fill(0);VGEN=1;}let qh=0,qt=0;QUE[qt++]=s;PREV[s]=s;VIS[s]=VGEN;let best=s,bd=1e9;const tcx=t%GW,tcz=(t/GW)|0;let found=false,cnt=0;
   while(qh<qt&&cnt<40000){const c=QUE[qh++];cnt++;if(c===t){best=c;found=true;break;}const cx=c%GW,cz=(c/GW)|0;const dd=Math.abs(cx-tcx)+Math.abs(cz-tcz);if(dd<bd){bd=dd;best=c;}
+    const cOK=gor?!HB(c):(!nav[c]&&!HB(c)); /* 12/3 최적화: 칸 판정을 함수 호출 없이(결과는 예전 hardBlock·navOK와 같음) */
     for(let k=0;k<8;k++){const dx=DXS[k],dz=DZS[k];const nx=cx+dx,nz=cz+dz;if(nx<0||nz<0||nx>=GW||nz>=GH)continue;const n=nz*GW+nx;if(VIS[n]===VGEN)continue;
-      if(n!==t){if(hardBlock(n))continue;if(!navOK(n)&&navOK(c))continue;}if(dx&&dz&&(hardBlock(cz*GW+nx)||hardBlock(nz*GW+cx)))continue;PREV[n]=c;VIS[n]=VGEN;QUE[qt++]=n;}}
+      if(n!==t){if(HB(n))continue;if(!gor&&nav[n]&&cOK)continue;}if(dx&&dz&&(HB(cz*GW+nx)||HB(nz*GW+cx)))continue;PREV[n]=c;VIS[n]=VGEN;QUE[qt++]=n;}}
   const path=[];let c=best;while(c!==s&&path.length<4000){path.push(c);c=PREV[c];}path.reverse();
   const out=[];for(let i=4;i<path.length;i+=5)out.push(path[i]);if(path.length)out.push(path[path.length-1]);
   return out.map(i=>[OX+(i%GW+.5)*CELL,OZ+(((i/GW)|0)+.5)*CELL]);
@@ -2983,7 +2985,7 @@ function peekFace(c){const H=P.hide,hs=c.hs;if(!H||!hs||hs.ph!=='reveal'||!c.roo
   const D=.19,ey=(P.eye||1.55)-.005+(c.type==='shambler'&&!c.crawl&&!c.hidden?.075:0),sx=c.crawl?0:.032,tx=h.face[0]+h.nx*D-h.nz*sx,tz=h.face[1]+h.nz*D+h.nx*sx; /* 한쪽 눈이 가운데 구멍에 오게 */
   c.root.position.x+=(tx-_pf.x)*k;c.root.position.z+=(tz-_pf.z)*k;c.root.position.y+=(ey-_pf.y)*k;c.root.updateMatrixWorld(true);
   hideLight.position.set(h.face[0]+h.nx*.07,ey+.12,h.face[1]+h.nz*.07);hideLight.intensity=(2.4+Math.random()*.5)*(.35+.65*k);}
-function revealHide(c){vo('startle',3);jumpScare(1);const h=P.hide.h;G.reveal={c};c.hs={ph:'reveal',t:0};c.x=h.face[0]+h.nx*.92-h.nz*.05;c.z=h.face[1]+h.nz*.92+h.nx*.05;c.face=Math.atan2(-h.nx,-h.nz);c.headYaw=0;c.headTarget=0;c.peek=0;
+function revealHide(c){vo('startle',3);jumpScare(1);const h=P.hide.h;G.reveal={c};c.hs={ph:'reveal',t:0};c.x=h.face[0]+h.nx*.92-h.nz*.05;c.z=h.face[1]+h.nz*.92+h.nx*.05;if(blockedCircle(c.x,c.z,.27)){const hf=hideFront(.92);if(hf){c.x=hf[0];c.z=hf[1];}} /* 12/3 점검: 옷장 앞 .92m가 벽·가구면 빈자리로(끌어낸 뒤 벽 너머로 밀려나던 것) */c.face=Math.atan2(-h.nx,-h.nz);c.headYaw=0;c.headTarget=0;c.peek=0;
   if(c.root){c.root.position.set(c.x,0,c.z);c.root.visible=true;}P.yaw=h.yaw;P.pitch=0;P.kick=.7;
   creatureSay(c,'alert');tone(1500,620,.55,.28,'sawtooth');nz(.35,2600,1,.35);tone(90,40,.6,.4,'sine');}
 /* 11/6: 약탈자에게 옷장에서 들키면 — 화면 확 바뀌며 놈이 코앞으로 튀어나와 화면을 채우고, 휘둘러 패면 화면이 빨개지며 엔딩 */
